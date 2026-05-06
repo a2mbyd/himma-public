@@ -175,6 +175,17 @@ html {
     scroll-behavior: smooth;
 }
 
+/** زر مساعد الشات — حركة خفيفة لجذب الانتباه */
+@keyframes chatbot-float {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
 /* مبادرة: دبوس خريطة موحد باللون الأزرق */
 .map-pin-icon {
     width: 34px;

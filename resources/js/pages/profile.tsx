@@ -1,4 +1,4 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     CalendarDays,
     Camera,
@@ -9,6 +9,7 @@ import {
     Github,
     HandHeart,
     ImagePlus,
+    ChevronLeft,
     KeyRound,
     Link2,
     Linkedin,
@@ -24,6 +25,7 @@ import {
     Youtube,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { show as showInitiative } from '@/actions/App/Http/Controllers/InitiativesController';
 import {
     update as updateProfile,
     updateAvatar,
@@ -40,6 +42,14 @@ import { JORDAN_CITIES } from '@/constants/jordan-cities';
 import { cn } from '@/lib/utils';
 
 type SocialPlatform = 'linkedin' | 'youtube' | 'facebook' | 'github';
+
+type ProfileInitiativeSummary = {
+    id: number;
+    name: string;
+    starts_at: string | null;
+    city: string | null;
+    participants_count: number;
+};
 
 type ProfileUser = {
     id: number;
@@ -61,6 +71,8 @@ type ProfileUser = {
 type PageProps = {
     profileUser: ProfileUser;
     isOwn: boolean;
+    createdInitiatives: ProfileInitiativeSummary[];
+    joinedInitiatives: ProfileInitiativeSummary[];
 };
 
 const GENDER_LABEL: Record<string, string> = {
@@ -533,9 +545,70 @@ function ChangePasswordForm() {
     );
 }
 
+function formatProfileInitiativeDate(iso: string | null): string {
+    if (!iso) {
+        return '—';
+    }
+
+    return new Intl.DateTimeFormat('ar-JO', {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    }).format(new Date(iso));
+}
+
+function ProfileInitiativeLink({
+    initiative,
+}: {
+    initiative: ProfileInitiativeSummary;
+}) {
+    const cityLabel =
+        initiative.city &&
+        JORDAN_CITIES.find(
+            (c) => c.value === initiative.city?.toLowerCase(),
+        )?.label;
+
+    return (
+        <Link
+            href={showInitiative(initiative.id).url}
+            className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-right shadow-sm transition-colors duration-200 hover:bg-accent"
+        >
+            <div className="min-w-0 flex-1">
+                <p className="font-semibold text-foreground">{initiative.name}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                        <CalendarDays className="size-3.5 shrink-0 text-primary" />
+                        {formatProfileInitiativeDate(initiative.starts_at)}
+                    </span>
+                    {cityLabel ? (
+                        <span className="inline-flex items-center gap-1">
+                            <MapPin className="size-3.5 shrink-0 text-primary" />
+                            {cityLabel}
+                        </span>
+                    ) : null}
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Users className="size-3.5 shrink-0 text-primary" />
+                        {formatNumber(initiative.participants_count)} مشارك
+                    </span>
+                </div>
+            </div>
+            <ChevronLeft
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden
+            />
+        </Link>
+    );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
-export default function Profile({ profileUser, isOwn }: PageProps) {
+export default function Profile({
+    profileUser,
+    isOwn,
+    createdInitiatives,
+    joinedInitiatives,
+}: PageProps) {
     const [isEditing, setIsEditing] = useState(false);
     const [isEditingLinks, setIsEditingLinks] = useState(false);
     const [showPasswordForm, setShowPasswordForm] = useState(false);
@@ -784,6 +857,67 @@ return;
                                 label="مشاركة"
                             />
                         </div>
+
+                        {(createdInitiatives.length > 0 ||
+                            joinedInitiatives.length > 0) && (
+                            <section
+                                className="mt-8 space-y-8 px-1"
+                                aria-labelledby="profile-initiatives-heading"
+                            >
+                                <h2
+                                    id="profile-initiatives-heading"
+                                    className="sr-only"
+                                >
+                                    المبادرات والمشاركات
+                                </h2>
+
+                                {createdInitiatives.length > 0 ? (
+                                    <div>
+                                        <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-foreground">
+                                            <HandHeart className="size-5 shrink-0 text-primary" />
+                                            مبادرات أنشأها
+                                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+                                                {formatNumber(
+                                                    createdInitiatives.length,
+                                                )}
+                                            </span>
+                                        </h3>
+                                        <ul className="space-y-2">
+                                            {createdInitiatives.map((init) => (
+                                                <li key={`created-${init.id}`}>
+                                                    <ProfileInitiativeLink
+                                                        initiative={init}
+                                                    />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ) : null}
+
+                                {joinedInitiatives.length > 0 ? (
+                                    <div>
+                                        <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-foreground">
+                                            <UserCheck className="size-5 shrink-0 text-primary" />
+                                            مشاركات في المبادرات
+                                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">
+                                                {formatNumber(
+                                                    joinedInitiatives.length,
+                                                )}
+                                            </span>
+                                        </h3>
+                                        <ul className="space-y-2">
+                                            {joinedInitiatives.map((init) => (
+                                                <li key={`joined-${init.id}`}>
+                                                    <ProfileInitiativeLink
+                                                        initiative={init}
+                                                    />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ) : null}
+                            </section>
+                        )}
 
                         {/* ─── Edit Form ───────────────────────────────────── */}
                         {isOwn && isEditing && (

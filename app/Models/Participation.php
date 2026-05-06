@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\DB;
 ])]
 class Participation extends Model
 {
+    use HasFactory;
+
     /** نقاط تُخصم من رصيد المستخدم عند الانسحاب قبل تسجيل الحضور (لا يُنقص الرصيد عن الصفر). */
     public const WITHDRAWAL_PENALTY_POINTS = 10;
 

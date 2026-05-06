@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * بيانات متطوعين أردنيين لتعبئة تجريبية: أسماء دخول لاتينية، مدن ومعلومات مناسبة لمنصة «همة».
+ * بيانات متطوعين أردنيين لتعبئة تجريبية: معرفات دخول لاتينية مبنية على أسماء علَم وألقاب شائعة في الأردن
+ * (وفق تكرار الأسماء الأولى والألقاب في بيانات السجل المدني والإحصاءات المنشورة)، وليس أسماء عشوائية من مكتبة وهمية.
  * الاسم وفق المنصّة: Regex للتسجيل ^[a-zA-Z0-9_]+$ وطول 3–30.
  *
  * لا يتم تشغيل هذا الملف مباشرة — يحمّله JordanianPeopleSeeder.
@@ -13,21 +14,27 @@ use Carbon\CarbonImmutable;
 
 $citiesJordan = ['amman', 'zarqa', 'irbid', 'aqaba', 'madaba', 'alblat', 'mafraq', 'jerash', 'ajloun', 'karak', 'tafilah', 'maan'];
 
+/** @see https://dos.gov.jo/ دوائر الإحصاءات العامة — أسماء شائعة؛ وألقاب من تكرار السجل المدني (مصادر عامة مثل surnam.es / forebears حسب الأردن) */
 $givenMale = [
-    'Mohammad', 'Ahmed', 'Omar', 'Khalid', 'Tariq', 'Hussein', 'Abdallah', 'Yousef', 'Malek', 'Rami',
-    'Saleh', 'Hamza', 'Fadi', 'Zaid', 'Anas', 'Waleed', 'Nidal', 'Bilal', 'Samer', 'Laith',
-    'Yazan', 'Ahmad', 'Raed', 'Nasser', 'Hassan', 'Ali', 'Ibrahim', 'Mahmoud', 'Adnan', 'Sufian',
+    'Mohammad', 'Ahmad', 'Omar', 'Mahmoud', 'Ali', 'Khaled', 'Hussein', 'Abdullah',
+    'Yousef', 'Anas', 'Hamza', 'Yazan', 'Khalid', 'Mustafa', 'Tariq', 'Laith',
+    'Bilal', 'Osama', 'Rakan', 'Moath', 'Ibrahim', 'Maen', 'Zaid', 'Saleh',
+    'Abdelrahman', 'Khalil', 'Hassan', 'Waleed', 'Tamer', 'Fadi',
 ];
 
 $givenFemale = [
-    'Layla', 'Nour', 'Rana', 'Lina', 'Mai', 'Tamara', 'Rania', 'Dana', 'Yasmin', 'Sara',
-    'Hiba', 'Hala', 'Lama', 'Jumana', 'Shahd', 'Tala', 'Maram', 'Raghad', 'Salma', 'Dina',
+    'Fatima', 'Mariam', 'Sarah', 'Lina', 'Nour', 'Rana', 'Hiba', 'Dana',
+    'Yasmin', 'Reem', 'Mai', 'Tamara', 'Rania', 'Dina', 'Layan', 'Jana',
+    'Aya', 'Hala', 'Salma', 'Iman', 'Alaa', 'Rawan', 'Sara', 'Maha',
+    'Ruba', 'Jumana', 'Shahd', 'Tala', 'Maram', 'Raghad',
 ];
 
+/** ألقاب شائعة في الأردن — صيغة لاتينية بدون مسافات لتوافق اسم المستخدم */
 $familySlug = [
-    'Nabulsi', 'Khoury', 'Haddadin', 'Jarrar', 'Dajani', 'Masri', 'Odwan', 'Mansour', 'Salti',
-    'Kurdi', 'Najjar', 'Sabbagh', 'Hawari', 'Qaralleh', 'Turk', 'Zuaiter', 'Bisharat', 'Zureikat',
-    'Hijazi', 'Fakhoury', 'Salfiti', 'Kanaan', 'Shahin', 'Hammoudeh', 'AlDaoud', 'Zuwayed', 'AbuLeil',
+    'Saleh', 'Khatib', 'Tarawneh', 'Najjar', 'Khalil', 'Obeidat', 'Rawashdeh',
+    'Mashaba', 'Adwan', 'Ababneh', 'Khawaldeh', 'Masri', 'Nabulsi', 'Jarrar',
+    'Haddadin', 'Sabbagh', 'Majali', 'Abbadi', 'Muasher', 'Qudah', 'Mansour',
+    'Jaber', 'Awad', 'Shehadeh', 'Zureikat', 'Dajani', 'Kurdi', 'Khoury',
 ];
 
 /**
@@ -94,7 +101,8 @@ foreach ([['list' => $givenMale, 'gender' => 'male'], ['list' => $givenFemale, '
             $phoneSuffix = str_pad((string) ((1000011 + (($indexGlobal * 7919) % 8999988))), 7, '0', STR_PAD_LEFT);
             $phone = '079'.$phoneSuffix;
 
-            $points = (($indexGlobal * 263) % 920) + (($indexGlobal * 71) % 140);
+            /** نقاط أرض واقعية: لا تقل عن ~300؛ تتراوح مع الهوية دون قيم صفرية منخفضة */
+            $points = 300 + (($indexGlobal * 263) % 900) + (($indexGlobal * 71) % 200);
             $baseBio = $bioLongPool[$indexGlobal % count($bioLongPool)];
             $districtHint = ucfirst(str_replace('_', ' ', $city));
             $extra = '';

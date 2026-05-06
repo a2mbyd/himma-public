@@ -17,7 +17,7 @@ function RewardCoverImageInner({
         <img
             src={failed ? CLIENT_REWARD_IMAGE_FALLBACK : src}
             alt={alt}
-            className="size-full object-cover"
+            className="size-full object-contain"
             loading="lazy"
             decoding="async"
             onError={
@@ -36,5 +36,5 @@ export function RewardCoverImage(props: {
     src: string;
 }) {
     /** إعادة ضبط حالة الخطأ عند تغيّر عنوان الصورة. */
-    return <RewardCoverImageInner key={props.src} {...props} />;
+    return <RewardCoverImageInner key={props.src} {...props}  />;
 }

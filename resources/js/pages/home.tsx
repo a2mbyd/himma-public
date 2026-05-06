@@ -5,7 +5,6 @@ import {
     ArrowRight,
     CalendarDays,
     ChevronDown,
-    ChevronLeft,
     Gift,
     Flame,
     HandHeart,
@@ -33,7 +32,7 @@ import { JORDAN_CITIES } from '@/constants/jordan-cities';
 import type { InitiativeSortKey } from '@/lib/initiative-sort';
 import { INITIATIVE_SORT_OPTIONS, sortInitiatives } from '@/lib/initiative-sort';
 import { NAV_LINKS, getNavLinkHref } from '@/lib/site-nav';
-import { collaborations, login, register } from '@/routes';
+import { login, register } from '@/routes';
 import { index as initiativesIndex } from '@/routes/initiatives';
 import { index as rewardsIndex } from '@/routes/rewards';
 
@@ -204,7 +203,6 @@ export default function Home({
                     <RewardsHomeTeaser
                         total={rewardsTotal}
                         isAuthed={!!auth.user}
-                        canRegister={canRegister}
                     />
                 </main>
 
@@ -521,13 +519,46 @@ return false;
         return counts;
     }, [filteredInitiatives]);
 
+    /** صفوف الترند مربوطة بمبادرة حقيقية في نفس المحافظة (أول مبادرة بعد الفرز). */
+    const trendingWithInitiatives = useMemo(() => {
+        return TRENDING_INITIATIVES.map((item) => {
+            const city = JORDAN_CITIES.find((c) => c.label === item.city);
+
+            if (!city) {
+                return { item, initiative: null as FeaturedInitiative | null };
+            }
+
+            const inCity = initiatives.filter(
+                (i) => i.city?.toLowerCase() === city.value,
+            );
+
+            if (inCity.length === 0) {
+                return { item, initiative: null };
+            }
+
+            const sorted = sortInitiatives(inCity, 'starts_at_asc');
+
+            return {
+                item,
+                initiative: sorted[0] ?? null,
+            };
+        });
+    }, [initiatives]);
+
     /** Derive the selected initiative from current props (auto-updates after join/leave). */
-    const selectedInitiative = useMemo(
-        () =>
-            filteredSortedInitiatives.find((i) => i.id === selectedInitiativeId) ??
-            null,
-        [filteredSortedInitiatives, selectedInitiativeId],
-    );
+    const selectedInitiative = useMemo(() => {
+        if (selectedInitiativeId === null) {
+            return null;
+        }
+
+        return (
+            filteredSortedInitiatives.find(
+                (i) => i.id === selectedInitiativeId,
+            ) ??
+            initiatives.find((i) => i.id === selectedInitiativeId) ??
+            null
+        );
+    }, [filteredSortedInitiatives, selectedInitiativeId, initiatives]);
 
     const cityInitiatives = useMemo(() => {
         if (!selectedCity) {
@@ -559,11 +590,13 @@ return [];
 
     /** Clicking a pin on the map selects that initiative and switches the panel. */
     function handleMapInitiativeSelect(id: number) {
-        const initiative = filteredSortedInitiatives.find((i) => i.id === id);
+        const initiative =
+            filteredSortedInitiatives.find((i) => i.id === id) ??
+            initiatives.find((i) => i.id === id);
 
         if (!initiative) {
-return;
-}
+            return;
+        }
 
         const city = initiative.city?.toLowerCase() ?? null;
         setSelectedCity(city);
@@ -752,21 +785,16 @@ return;
                     </span>
                 </div>
 
-                {/* الخريطة + اللوحة الجانبية */}
+                {/* الخريطة + اللوحة الجانبية — الترند أو مبادرات المحافظة (بدون عمود وسيط) */}
                 <div className="flex h-150 overflow-hidden rounded-2xl border border-border shadow-md">
-                    {/* اللوحة اليسرى — قائمة ترند (Mock Data) */}
                     <div className="w-80 shrink-0 overflow-y-auto border-e border-border bg-card xl:w-96">
-                        <TrendingInitiativesPanel />
-                    </div>
-
-                    {/* اللوحة الوسطية للمحافظة/المبادرة (تظهر فقط بعد اختيار دبوس) */}
-                    {selectedCity ? (
-                        <div className="w-80 shrink-0 overflow-y-auto border-e border-border bg-card xl:w-96">
+                        {selectedCity ? (
                             <InitiativesPanel
                                 selectedCity={selectedCity}
                                 cityInitiatives={cityInitiatives}
                                 selectedInitiative={selectedInitiative}
                                 onInitiativeSelect={handleInitiativeSelect}
+                                onBackToTrending={() => handleCitySelect(null)}
                                 onBack={handleBack}
                                 joinConfirming={joinConfirming}
                                 onJoinConfirm={() =>
@@ -784,8 +812,13 @@ return;
                                 canRegister={canRegister}
                                 processing={processing}
                             />
-                        </div>
-                    ) : null}
+                        ) : (
+                            <TrendingInitiativesPanel
+                                trendingRows={trendingWithInitiatives}
+                                onOpenInitiative={handleMapInitiativeSelect}
+                            />
+                        )}
+                    </div>
 
                     {/* الخريطة */}
                     <div className="min-w-0 flex-1">
@@ -828,7 +861,30 @@ return;
     );
 }
 
-function TrendingInitiativesPanel() {
+function TrendingQuickBackButton({ onClick }: { onClick: () => void }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground shadow-sm ring-1 ring-primary/25 transition-colors hover:bg-primary/90"
+            title="العودة السريعة إلى المبادرات الأكثر رواجًا"
+        >
+            <Flame className="size-3.5 shrink-0" />
+            الترند
+        </button>
+    );
+}
+
+function TrendingInitiativesPanel({
+    trendingRows,
+    onOpenInitiative,
+}: {
+    trendingRows: {
+        item: TrendingInitiative;
+        initiative: FeaturedInitiative | null;
+    }[];
+    onOpenInitiative: (id: number) => void;
+}) {
     return (
         <div className="flex h-full flex-col">
             <div className="border-b border-border bg-primary/5 px-4 py-3">
@@ -842,26 +898,53 @@ function TrendingInitiativesPanel() {
                     </span>
                 </div>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                    بيانات تجريبية لعرض الترند.
+                    بيانات تجريبية لعرض الترند. انقر على صف لعرض المبادرة المرتبطة
+                    بالمحافظة.
                 </p>
             </div>
 
             <ul className="divide-y divide-border">
-                {TRENDING_INITIATIVES.map((item, index) => (
-                    <li key={item.id} className="p-4">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <p className="text-sm font-semibold text-foreground">
-                                    {index + 1}. {item.title}
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    {item.city} · {item.category}
-                                </p>
+                {trendingRows.map(({ item, initiative }, index) => (
+                    <li key={item.id}>
+                        {initiative ? (
+                            <button
+                                type="button"
+                                onClick={() => onOpenInitiative(initiative.id)}
+                                className="flex w-full items-start justify-between gap-2 p-4 text-start transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset"
+                                title={`فتح: ${initiative.name}`}
+                            >
+                                <div className="min-w-0">
+                                    <p className="text-sm font-semibold text-foreground">
+                                        {index + 1}. {item.title}
+                                    </p>
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        {item.city} · {item.category}
+                                    </p>
+                                </div>
+                                <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
+                                    {item.growth}
+                                </span>
+                            </button>
+                        ) : (
+                            <div
+                                className="p-4 opacity-60"
+                                title="لا توجد مبادرة في هذه المحافظة ضمن البيانات الحالية"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                        <p className="text-sm font-semibold text-foreground">
+                                            {index + 1}. {item.title}
+                                        </p>
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            {item.city} · {item.category}
+                                        </p>
+                                    </div>
+                                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
+                                        {item.growth}
+                                    </span>
+                                </div>
                             </div>
-                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
-                                {item.growth}
-                            </span>
-                        </div>
+                        )}
                     </li>
                 ))}
             </ul>
@@ -874,6 +957,7 @@ function InitiativesPanel({
     cityInitiatives,
     selectedInitiative,
     onInitiativeSelect,
+    onBackToTrending,
     onBack,
     joinConfirming,
     onJoinRequest,
@@ -889,6 +973,7 @@ function InitiativesPanel({
     cityInitiatives: FeaturedInitiative[];
     selectedInitiative: FeaturedInitiative | null;
     onInitiativeSelect: (i: FeaturedInitiative) => void;
+    onBackToTrending: () => void;
     onBack: () => void;
     joinConfirming: boolean;
     onJoinRequest: () => void;
@@ -913,6 +998,7 @@ return null;
             <InitiativeDetail
                 initiative={selectedInitiative}
                 cityLabel={cityLabel}
+                onBackToTrending={onBackToTrending}
                 onBack={onBack}
                 joinConfirming={joinConfirming}
                 onJoinRequest={onJoinRequest}
@@ -931,6 +1017,7 @@ return null;
         <div className="flex flex-col">
             <div className="border-b border-border bg-initiative-surface/50 px-4 py-3">
                 <div className="flex items-center gap-2">
+                    <TrendingQuickBackButton onClick={onBackToTrending} />
                     <MapPin className="size-4 text-primary" />
                     <span className="text-sm font-bold text-foreground">
                         {cityLabel}
@@ -997,6 +1084,7 @@ return null;
 function InitiativeDetail({
     initiative,
     cityLabel,
+    onBackToTrending,
     onBack,
     joinConfirming,
     onJoinRequest,
@@ -1010,6 +1098,7 @@ function InitiativeDetail({
 }: {
     initiative: FeaturedInitiative;
     cityLabel: string;
+    onBackToTrending: () => void;
     onBack: () => void;
     joinConfirming: boolean;
     onJoinRequest: () => void;
@@ -1030,15 +1119,16 @@ function InitiativeDetail({
     return (
         <div className="flex flex-col">
             {/* الهيدر مع زر الرجوع */}
-            <div className="flex items-center gap-2 border-b border-border bg-initiative-surface/50 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2 border-b border-border bg-initiative-surface/50 px-4 py-3">
+                <TrendingQuickBackButton onClick={onBackToTrending} />
                 <button
                     onClick={onBack}
                     className="grid size-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                    title="رجوع"
+                    title="رجوع إلى قائمة المحافظة"
                 >
                     <ArrowRight className="size-4" />
                 </button>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">
                     <MapPin className="size-3.5 text-primary" />
                     {cityLabel}
                 </span>
@@ -1287,11 +1377,9 @@ function InitiativeDetail({
 function RewardsHomeTeaser({
     total,
     isAuthed,
-    canRegister,
 }: {
     total: number;
     isAuthed: boolean;
-    canRegister: boolean;
 }) {
     const { auth } = usePage().props;
     const userPoints = auth.user?.points ?? 0;
@@ -1325,64 +1413,52 @@ function RewardsHomeTeaser({
                                 مكافآت الشركاء — التفاصيل كاملة في صفحة مستقلة
                             </h2>
                             <p className="mt-3 max-w-xl text-[0.9375rem] leading-relaxed font-bold text-muted-foreground sm:text-base">
-                                الاستبدال والترقيم كاملان على صفحة «المكافآت» بمستوى
-                                تنظيم مماثل لتجربة «شركاؤنا»؛ من الرابط أدناه تنتقل
-                                مباشرة للمتجر.
+                                تصفّح العروض المتاحة، راجع الشروط بوضوح، واستبدل نقاطك
+                                بمكافآت من شركائنا — كل ذلك من صفحة «المكافآت» عبر الزر
+                                أدناه.
                             </p>
-                            <div className="mt-5 flex flex-wrap gap-3">
+
+                            <div
+                                dir="rtl"
+                                className="mt-6 flex flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                            >
                                 <Link
                                     href={rewardsIndex()}
-                                    className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+                                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity duration-200 hover:opacity-90 sm:w-auto sm:min-w-[13rem] sm:shrink-0"
                                 >
                                     صفحة المكافآت والاستبدال
                                 </Link>
-                                <a
-                                    href="#initiatives"
-                                    className="inline-flex items-center justify-center rounded-md border border-border bg-background/92 px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-accent"
+                                <div
+                                    className="flex min-w-0 flex-col rounded-2xl border border-border bg-card/82 px-4 py-3 text-xs font-semibold leading-relaxed text-muted-foreground shadow-md backdrop-blur-md sm:max-w-[min(100%,20rem)] sm:text-right"
+                                    style={{
+                                        boxShadow:
+                                            '0 10px 24px hsl(var(--primary) / 0.06)',
+                                    }}
                                 >
-                                    اكسب نقاط الآن
-                                </a>
-                                <Link
-                                    href={collaborations()}
-                                    className="inline-flex items-center justify-center rounded-md border border-border bg-background/85 px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-accent"
-                                >
-                                    عن الشراكات والمنصة
-                                </Link>
-                                {!isAuthed && canRegister ? (
-                                    <Link
-                                        href={register()}
-                                        className="inline-flex items-center justify-center rounded-md border border-border bg-background/92 px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-accent"
-                                    >
-                                        أنشئ حسابًا
-                                    </Link>
-                                ) : null}
+                                    <span>رصيدك الحالي</span>
+                                    {isAuthed ? (
+                                        <span className="mt-1 tabular-nums text-base font-black text-primary">
+                                            {formatNumber(userPoints)} نقطة
+                                        </span>
+                                    ) : (
+                                        <span className="mt-1 text-[0.8rem] font-bold leading-snug">
+                                            <Link
+                                                href={login()}
+                                                className="cursor-pointer text-primary underline underline-offset-2 transition-opacity duration-200 hover:opacity-90"
+                                            >
+                                                سجّل الدخول
+                                            </Link>
+                                            <span className="text-muted-foreground">
+                                                {' '}
+                                                لمتابعة الرصيد والاستبدال.
+                                            </span>
+                                        </span>
+                                    )}
+                                </div>
                             </div>
-                            <div
-                                className="mt-4 inline-flex w-fit flex-col rounded-2xl border border-border bg-card/82 px-4 py-3 text-xs font-semibold leading-relaxed text-muted-foreground shadow-md backdrop-blur-md"
-                                style={{
-                                    boxShadow:
-                                        '0 10px 24px hsl(var(--primary) / 0.06)',
-                                }}
-                            >
-                                <span>رصيدك الحالي</span>
-                                {isAuthed ? (
-                                    <span className="mt-1 tabular-nums text-base font-black text-primary">
-                                        {formatNumber(userPoints)} نقطة
-                                    </span>
-                                ) : (
-                                    <span className="mt-1 text-[0.8rem] font-bold">
-                                        <Link
-                                            href={login()}
-                                            className="text-primary underline underline-offset-2 hover:opacity-90"
-                                        >
-                                            سجّل الدخول
-                                        </Link>
-                                        لمتابعة الرصيد والاستبدال.
-                                    </span>
-                                )}
-                            </div>
+
                             {total > 0 ? (
-                                <p className="mt-3 text-xs font-bold tabular-nums text-muted-foreground">
+                                <p className="mt-4 text-xs font-bold tabular-nums text-muted-foreground">
                                     إجمالي المكافآت المعروضة في المتجر مؤخرًا:
                                     <span className="mx-1 text-foreground">
                                         {formatNumber(total)}
@@ -1419,58 +1495,7 @@ function RewardsHomeTeaser({
                     </div>
                 </div>
 
-                <div
-                    dir="rtl"
-                    className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-stretch sm:gap-2"
-                >
-                    <article className="min-w-0 flex-1 rounded-2xl border border-border bg-card p-4 text-right shadow-sm sm:p-5">
-                        <strong className="block text-sm font-bold text-foreground">
-                            كيف تجمع النقاط؟
-                        </strong>
-                        <span className="mt-2 block text-sm leading-relaxed font-semibold text-muted-foreground">
-                            من خلال مشاركاتك الموثقة وحضورك داخل المبادرات
-                            المعتمدة.
-                        </span>
-                    </article>
-                    <div
-                        className="flex shrink-0 items-center justify-center py-0.5 sm:w-10 sm:py-0"
-                        aria-hidden
-                    >
-                        <ChevronDown className="size-7 text-primary/55 sm:hidden" />
-                        <ChevronLeft
-                            className="hidden size-8 text-primary/55 sm:block"
-                            strokeWidth={2.25}
-                        />
-                    </div>
-                    <article className="min-w-0 flex-1 rounded-2xl border border-border bg-card p-4 text-right shadow-sm sm:p-5">
-                        <strong className="block text-sm font-bold text-foreground">
-                            ما فائدتها؟
-                        </strong>
-                        <span className="mt-2 block text-sm leading-relaxed font-semibold text-muted-foreground">
-                            تحوّل نشاطك إلى مكافآت واضحة من شركاء المنصة في مكان
-                            واحد.
-                        </span>
-                    </article>
-                    <div
-                        className="flex shrink-0 items-center justify-center py-0.5 sm:w-10 sm:py-0"
-                        aria-hidden
-                    >
-                        <ChevronDown className="size-7 text-primary/55 sm:hidden" />
-                        <ChevronLeft
-                            className="hidden size-8 text-primary/55 sm:block"
-                            strokeWidth={2.25}
-                        />
-                    </div>
-                    <article className="min-w-0 flex-1 rounded-2xl border border-border bg-card p-4 text-right shadow-sm sm:p-5">
-                        <strong className="block text-sm font-bold text-foreground">
-                            متى تستخدمها؟
-                        </strong>
-                        <span className="mt-2 block text-sm leading-relaxed font-semibold text-muted-foreground">
-                            عند ظهور مكافأة مناسبة زُرْ صفحة المكافآت واستبدل
-                            نقاطك مباشرة.
-                        </span>
-                    </article>
-                </div>
+       
             </div>
         </section>
     );

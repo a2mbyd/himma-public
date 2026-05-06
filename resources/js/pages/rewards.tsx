@@ -295,7 +295,7 @@ export default function RewardsCatalogPage({
                                         return (
                                             <li key={reward.id}>
                                                 <article className="flex h-full translate-y-0 flex-col overflow-hidden rounded-[1.35rem] border border-border bg-card/95 shadow-[0_16px_34px_rgba(23,57,51,0.08)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/25 hover:shadow-[0_22px_42px_rgba(23,57,51,0.11)]">
-                                                    <div className="relative aspect-4/3 overflow-hidden bg-muted">
+                                                    <div className="relative aspect-4/3 overflow-hidden bg-muted  bg-center">
                                                         <RewardCoverImage
                                                             src={
                                                                 reward.image_url
